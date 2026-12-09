@@ -1,15 +1,23 @@
 package com.arjin.library.service;
 
+import com.arjin.library.exception.BorrowingLimitExceededException;
 import com.arjin.library.exception.DuplicateItemException;
 import com.arjin.library.exception.DuplicatePatronException;
+import com.arjin.library.exception.InvalidDateException;
 import com.arjin.library.exception.InvalidInputException;
+import com.arjin.library.exception.ItemNotAvailableException;
 import com.arjin.library.exception.ItemNotFoundException;
 import com.arjin.library.exception.PatronNotFoundException;
+import com.arjin.library.exception.UnpaidFinesException;
 import com.arjin.library.model.LibraryItem;
+import com.arjin.library.model.Loan;
 import com.arjin.library.model.Patron;
 import com.arjin.library.repository.ItemRepository;
 import com.arjin.library.repository.LoanRepository;
 import com.arjin.library.repository.PatronRepository;
+
+import java.time.LocalDate;
+import java.util.List;
 
 /**
  * Entry point of the system: applies the library rules and coordinates
@@ -68,5 +76,46 @@ public class Library {
     public Patron findPatron(String patronId) {
         return patronRepository.findById(patronId)
                 .orElseThrow(() -> new PatronNotFoundException(patronId));
+    }
+
+    // ---------- borrowing ----------
+
+    /** True if the item exists and nobody has it on loan right now. */
+    public boolean isAvailable(String itemId) {
+        findItem(itemId);
+        return loanRepository.findActiveLoanByItemId(itemId).isEmpty();
+    }
+
+    /**
+     * Lends the item to the patron on the given date.
+     * The due date depends on the item type, the limit depends on the patron type.
+     */
+    public Loan borrow(String patronId, String itemId, LocalDate borrowDate) {
+        if (borrowDate == null) {
+            throw new InvalidDateException("Borrow date must not be null");
+        }
+        Patron patron = findPatron(patronId);
+        LibraryItem item = findItem(itemId);
+
+        if (loanRepository.findActiveLoanByItemId(itemId).isPresent()) {
+            throw new ItemNotAvailableException(itemId);
+        }
+        if (patron.hasUnpaidFines()) {
+            throw new UnpaidFinesException(patronId, patron.getFineBalance());
+        }
+        int activeLoanCount = loanRepository.findActiveLoansByPatronId(patronId).size();
+        if (!patron.getPolicy().allowsAnotherLoan(activeLoanCount)) {
+            throw new BorrowingLimitExceededException(patronId, patron.getPolicy().getBorrowingLimit());
+        }
+
+        Loan loan = new Loan(item, patron, borrowDate);
+        loanRepository.save(loan);
+        return loan;
+    }
+
+    /** Loans of the patron that are not returned yet. */
+    public List<Loan> getActiveLoans(String patronId) {
+        findPatron(patronId);
+        return loanRepository.findActiveLoansByPatronId(patronId);
     }
 }
