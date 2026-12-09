@@ -5,6 +5,7 @@ import com.arjin.library.exception.DuplicatePatronException;
 import com.arjin.library.exception.InvalidInputException;
 import com.arjin.library.exception.ItemNotFoundException;
 import com.arjin.library.exception.PatronNotFoundException;
+import com.arjin.library.fine.DailyFineCalculator;
 import com.arjin.library.model.Book;
 import com.arjin.library.model.Dvd;
 import com.arjin.library.model.Patron;
@@ -29,7 +30,8 @@ class LibraryTest {
         library = new Library(
                 new InMemoryItemRepository(),
                 new InMemoryPatronRepository(),
-                new InMemoryLoanRepository());
+                new InMemoryLoanRepository(),
+                new DailyFineCalculator());
         book = new Book("B1", "Clean Code", "Robert C. Martin");
         ayse = new Patron("P1", "Ayse", new StudentPolicy());
     }
@@ -39,7 +41,15 @@ class LibraryTest {
     @Test
     void creatingLibraryWithMissingRepositoryThrowsInvalidInputException() {
         assertThrows(InvalidInputException.class,
-                () -> new Library(null, new InMemoryPatronRepository(), new InMemoryLoanRepository()));
+                () -> new Library(null, new InMemoryPatronRepository(),
+                        new InMemoryLoanRepository(), new DailyFineCalculator()));
+    }
+
+    @Test
+    void creatingLibraryWithoutFineCalculatorThrowsInvalidInputException() {
+        assertThrows(InvalidInputException.class,
+                () -> new Library(new InMemoryItemRepository(), new InMemoryPatronRepository(),
+                        new InMemoryLoanRepository(), null));
     }
 
     // ---------- addItem / findItem ----------

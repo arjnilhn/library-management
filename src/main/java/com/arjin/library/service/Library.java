@@ -7,8 +7,10 @@ import com.arjin.library.exception.InvalidDateException;
 import com.arjin.library.exception.InvalidInputException;
 import com.arjin.library.exception.ItemNotAvailableException;
 import com.arjin.library.exception.ItemNotFoundException;
+import com.arjin.library.exception.ItemNotOnLoanException;
 import com.arjin.library.exception.PatronNotFoundException;
 import com.arjin.library.exception.UnpaidFinesException;
+import com.arjin.library.fine.FineCalculator;
 import com.arjin.library.model.LibraryItem;
 import com.arjin.library.model.Loan;
 import com.arjin.library.model.Patron;
@@ -16,6 +18,7 @@ import com.arjin.library.repository.ItemRepository;
 import com.arjin.library.repository.LoanRepository;
 import com.arjin.library.repository.PatronRepository;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -28,16 +31,20 @@ public class Library {
     private final ItemRepository itemRepository;
     private final PatronRepository patronRepository;
     private final LoanRepository loanRepository;
+    private final FineCalculator fineCalculator;
 
     public Library(ItemRepository itemRepository,
                    PatronRepository patronRepository,
-                   LoanRepository loanRepository) {
-        if (itemRepository == null || patronRepository == null || loanRepository == null) {
+                   LoanRepository loanRepository,
+                   FineCalculator fineCalculator) {
+        if (itemRepository == null || patronRepository == null
+                || loanRepository == null || fineCalculator == null) {
             throw new InvalidInputException("Library dependencies must not be null");
         }
         this.itemRepository = itemRepository;
         this.patronRepository = patronRepository;
         this.loanRepository = loanRepository;
+        this.fineCalculator = fineCalculator;
     }
 
     // ---------- items ----------
@@ -117,5 +124,25 @@ public class Library {
     public List<Loan> getActiveLoans(String patronId) {
         findPatron(patronId);
         return loanRepository.findActiveLoansByPatronId(patronId);
+    }
+
+    // ---------- returning ----------
+
+    /**
+     * Takes the item back on the given date. If it is late, the fine is
+     * added to the patron's balance. Returns the fine that was charged (0.00 if on time).
+     */
+    public BigDecimal returnItem(String itemId, LocalDate returnDate) {
+        if (returnDate == null) {
+            throw new InvalidDateException("Return date must not be null");
+        }
+        findItem(itemId);
+        Loan loan = loanRepository.findActiveLoanByItemId(itemId)
+                .orElseThrow(() -> new ItemNotOnLoanException(itemId));
+
+        loan.markReturned(returnDate);
+        BigDecimal fine = fineCalculator.calculateFine(loan, returnDate);
+        loan.getPatron().addFine(fine);
+        return fine;
     }
 }

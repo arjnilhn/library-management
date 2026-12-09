@@ -6,6 +6,7 @@ import com.arjin.library.exception.ItemNotAvailableException;
 import com.arjin.library.exception.ItemNotFoundException;
 import com.arjin.library.exception.PatronNotFoundException;
 import com.arjin.library.exception.UnpaidFinesException;
+import com.arjin.library.fine.DailyFineCalculator;
 import com.arjin.library.model.Book;
 import com.arjin.library.model.Dvd;
 import com.arjin.library.model.Loan;
@@ -41,7 +42,8 @@ class LibraryBorrowingTest {
         library = new Library(
                 new InMemoryItemRepository(),
                 new InMemoryPatronRepository(),
-                new InMemoryLoanRepository());
+                new InMemoryLoanRepository(),
+                new DailyFineCalculator());
 
         student = new Patron("S1", "Ayse", new StudentPolicy());
         faculty = new Patron("F1", "Prof. Kaya", new FacultyPolicy());
