@@ -1,15 +1,6 @@
 package com.arjin.library.service;
 
-import com.arjin.library.exception.BorrowingLimitExceededException;
-import com.arjin.library.exception.DuplicateItemException;
-import com.arjin.library.exception.DuplicatePatronException;
-import com.arjin.library.exception.InvalidDateException;
-import com.arjin.library.exception.InvalidInputException;
-import com.arjin.library.exception.ItemNotAvailableException;
-import com.arjin.library.exception.ItemNotFoundException;
-import com.arjin.library.exception.ItemNotOnLoanException;
-import com.arjin.library.exception.PatronNotFoundException;
-import com.arjin.library.exception.UnpaidFinesException;
+import com.arjin.library.exception.*;
 import com.arjin.library.fine.FineCalculator;
 import com.arjin.library.model.LibraryItem;
 import com.arjin.library.model.Loan;
@@ -144,5 +135,22 @@ public class Library {
         BigDecimal fine = fineCalculator.calculateFine(loan, returnDate);
         loan.getPatron().addFine(fine);
         return fine;
+    }
+
+    // ---------- fines ----------
+
+    /** The fine the item would cost if it were returned on the given date. */
+    public BigDecimal calculateFine(String itemId, LocalDate onDate) {
+        findItem(itemId);
+        Loan loan = loanRepository.findActiveLoanByItemId(itemId)
+                .orElseThrow(() -> new ItemNotOnLoanException(itemId));
+        return fineCalculator.calculateFine(loan, onDate);
+    }
+
+    /** Pays part or all of the patron's fines. Returns what is still owed. */
+    public BigDecimal payFine(String patronId, BigDecimal amount) {
+        Patron patron = findPatron(patronId);
+        patron.payFine(amount);
+        return patron.getFineBalance();
     }
 }
