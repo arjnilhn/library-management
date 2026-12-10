@@ -1,0 +1,18 @@
+classDiagram
+    direction TB
+    class RuntimeException
+    class LibraryException {
+        <<abstract>>
+    }
+    RuntimeException <|-- LibraryException
+    LibraryException <|-- ItemNotFoundException
+    LibraryException <|-- PatronNotFoundException
+    LibraryException <|-- DuplicateItemException
+    LibraryException <|-- DuplicatePatronException
+    LibraryException <|-- ItemNotAvailableException
+    LibraryException <|-- BorrowingLimitExceededException
+    LibraryException <|-- UnpaidFinesException
+    LibraryException <|-- ItemNotOnLoanException
+    LibraryException <|-- InvalidPaymentException
+    LibraryException <|-- InvalidDateException
+    LibraryException <|-- InvalidInputException
