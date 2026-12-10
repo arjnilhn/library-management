@@ -1,6 +1,16 @@
 package com.arjin.library.service;
 
-import com.arjin.library.exception.*;
+import com.arjin.library.event.LoanEventListener;
+import com.arjin.library.exception.BorrowingLimitExceededException;
+import com.arjin.library.exception.DuplicateItemException;
+import com.arjin.library.exception.DuplicatePatronException;
+import com.arjin.library.exception.InvalidDateException;
+import com.arjin.library.exception.InvalidInputException;
+import com.arjin.library.exception.ItemNotAvailableException;
+import com.arjin.library.exception.ItemNotFoundException;
+import com.arjin.library.exception.ItemNotOnLoanException;
+import com.arjin.library.exception.PatronNotFoundException;
+import com.arjin.library.exception.UnpaidFinesException;
 import com.arjin.library.fine.FineCalculator;
 import com.arjin.library.model.LibraryItem;
 import com.arjin.library.model.Loan;
@@ -11,6 +21,7 @@ import com.arjin.library.repository.PatronRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -23,6 +34,7 @@ public class Library {
     private final PatronRepository patronRepository;
     private final LoanRepository loanRepository;
     private final FineCalculator fineCalculator;
+    private final List<LoanEventListener> listeners = new ArrayList<>();
 
     public Library(ItemRepository itemRepository,
                    PatronRepository patronRepository,
@@ -36,6 +48,24 @@ public class Library {
         this.patronRepository = patronRepository;
         this.loanRepository = loanRepository;
         this.fineCalculator = fineCalculator;
+    }
+
+    // ---------- observers ----------
+
+    /** Subscribes a listener to borrow, return and payment events. */
+    public void addListener(LoanEventListener listener) {
+        if (listener == null) {
+            throw new InvalidInputException("Listener must not be null");
+        }
+        listeners.add(listener);
+    }
+
+    /** Unsubscribes a listener. Removing a listener that was never added changes nothing. */
+    public void removeListener(LoanEventListener listener) {
+        if (listener == null) {
+            throw new InvalidInputException("Listener must not be null");
+        }
+        listeners.remove(listener);
     }
 
     // ---------- items ----------
@@ -108,6 +138,7 @@ public class Library {
 
         Loan loan = new Loan(item, patron, borrowDate);
         loanRepository.save(loan);
+        listeners.forEach(listener -> listener.onItemBorrowed(loan));
         return loan;
     }
 
@@ -134,6 +165,7 @@ public class Library {
         loan.markReturned(returnDate);
         BigDecimal fine = fineCalculator.calculateFine(loan, returnDate);
         loan.getPatron().addFine(fine);
+        listeners.forEach(listener -> listener.onItemReturned(loan, fine));
         return fine;
     }
 
@@ -151,6 +183,7 @@ public class Library {
     public BigDecimal payFine(String patronId, BigDecimal amount) {
         Patron patron = findPatron(patronId);
         patron.payFine(amount);
+        listeners.forEach(listener -> listener.onFinePaid(patron, amount));
         return patron.getFineBalance();
     }
 }
